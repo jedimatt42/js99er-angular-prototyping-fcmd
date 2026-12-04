@@ -18,7 +18,8 @@ enum MemoryViewType {
     DISASSEMBLY,
     HEX,
     SPLIT,
-    LIST
+    LIST,
+    EXECUTION_LOG
 }
 
 enum MemoryType {
@@ -152,6 +153,9 @@ export class DebuggerComponent implements OnInit, OnChanges, OnDestroy {
                 case MemoryViewType.LIST:
                     memoryView = this.getListView(this.memoryType());
                     break;
+                case MemoryViewType.EXECUTION_LOG:
+                    memoryView = this.getExecutionLogView();
+                    break;
             }
             if (force || this.memoryViewType() !== MemoryViewType.LIST) {
                 this.memoryString.set(memoryView.lines.map(l => l.text).join("\n"));
@@ -223,6 +227,32 @@ export class DebuggerComponent implements OnInit, OnChanges, OnDestroy {
             memoryView = memoryDevice.hexView(start, length, width, viewAddress);
         }
         return memoryView;
+    }
+
+    private getExecutionLogView(): MemoryView {
+        const pcLog = this.ti994A.getCPU().getPcLog();
+        const lines: MemoryLine[] = [];
+        let anchorLine: number | null = null;
+        const breakpointLines: number[] = [];
+
+        for (let i = 0; i < pcLog.length; i++) {
+            const entry = pcLog[i];
+            let linePrefix = '  ';
+
+            if (this.breakpoints.some(bp => bp.type === BreakpointType.INSTRUCTION && bp.addr === entry.pc)) {
+                linePrefix = linePrefix.charAt(0) + '\u25cf';
+                breakpointLines.push(i);
+            }
+
+            if (i === pcLog.length - 1) {
+                linePrefix = '\u25ba' + linePrefix.charAt(1);
+                anchorLine = i;
+            }
+
+            lines.push(new MemoryLine(entry.pc, linePrefix + entry.text));
+        }
+
+        return new MemoryView(lines, anchorLine, breakpointLines);
     }
 
     private getListView(memoryType: MemoryType): MemoryView {
@@ -389,6 +419,10 @@ export class DebuggerComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     protected openDialog() {
+        const wasRunning = this.ti994A.isRunning();
+        if (wasRunning) {
+            this.commandDispatcherService.stop();
+        }
         const cycleCount = this.ti994A.getCPU().getCycleCount();
         const data: DebuggerDialogData = {
             cycleCountStart: cycleCount.start,
@@ -401,6 +435,9 @@ export class DebuggerComponent implements OnInit, OnChanges, OnDestroy {
                     this.ti994A.getCPU().setCycleCount(value.cycleCountStart, value.cycleCountEnd);
                     this.onBreakpointAddressChanged();
                     this.updateDebugger(true);
+                }
+                if (wasRunning) {
+                    this.commandDispatcherService.start();
                 }
             }
         ).catch(

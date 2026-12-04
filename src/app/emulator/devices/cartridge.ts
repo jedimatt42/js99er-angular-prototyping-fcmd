@@ -253,6 +253,14 @@ constructor(software: Software, private settings: Settings) {
         });
     }
 
+    getCurrentBank(): number {
+        return this.currentBank;
+    }
+
+    getCurrentRAMBank(): number {
+        return this.currentRAMBank;
+    }
+
     getStatus(): string {
         return 'bank ' + this.currentBank + (this.ramFG99Paged ? '/' + this.currentRAMBank : '') + ' of ' + this.bankCount;
     }

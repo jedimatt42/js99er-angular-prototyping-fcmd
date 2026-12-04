@@ -22,4 +22,8 @@ export class DisassemblerService {
     disassemble(start: number, length: number | null, maxInstructions: number | null, anchorAddr: number, breakpoints: Breakpoint[]): MemoryView {
         return this.disassembler.disassemble(start, length, maxInstructions, anchorAddr, breakpoints);
     }
+
+    disassembleInstruction(addr: number): string {
+        return this.disassembler.disassembleInstruction(addr);
+    }
 }

@@ -4,7 +4,8 @@ export enum BreakpointType {
     CPU_MEMORY_READ,
     CPU_MEMORY_WRITE,
     VDP_MEMORY_READ,
-    VDP_MEMORY_WRITE
+    VDP_MEMORY_WRITE,
+    ILLEGAL_INSTRUCTION
 }
 
 export class Breakpoint {

@@ -52,6 +52,10 @@ export class Memory implements Stateful, MemoryDevice {
     private rom: Uint8Array;
     private grom: GROMArray;
 
+    private customRom: Uint8Array | null;
+    private currentConsoleBank: number;
+    private consoleBankCount: number;
+
     private ramAt0000: boolean;
     private ramAt4000: boolean;
     private ramAt6000: boolean;
@@ -189,11 +193,26 @@ export class Memory implements Stateful, MemoryDevice {
 
         // ROM
         this.rom = new Uint8Array(System.ROM);
+        this.customRom = this.settings.getConsoleRomData();
+        this.currentConsoleBank = 0;
+        this.consoleBankCount = 0;
+        if (this.settings.isConsoleBankingEnabled() && this.customRom && this.customRom.length >= 0x2000) {
+            this.consoleBankCount = Math.floor(this.customRom.length / 0x2000);
+            this.rom.set(this.customRom.subarray(0, 0x2000));
+        }
         this.patchROMForTapeUsage();
 
         // GROM
         this.grom = new GROMArray();
         this.grom.setData(new Uint8Array(System.GROM), 0);
+        if (this.settings.isCustomGromsEnabled()) {
+            for (let grom = 0; grom < 3; grom++) {
+                const data = this.settings.getGromData(grom);
+                if (data && data.length > 0) {
+                    this.grom.setData(data.subarray(0, 0x2000), grom * 0x2000);
+                }
+            }
+        }
 
         // Cartridge
         if (keepCart) {
@@ -298,10 +317,17 @@ export class Memory implements Stateful, MemoryDevice {
     }
 
     private readROM(addr: number, cpu: CPU): number {
+        if (this.customRom && this.consoleBankCount > 0) {
+            const offset = this.currentConsoleBank * 0x2000;
+            return (this.customRom[addr + offset] << 8) | this.customRom[addr + offset + 1];
+        }
         return (this.rom[addr] << 8) | this.rom[addr + 1];
     }
 
     private writeROM(addr: number, w: number, cpu: CPU) {
+        if (this.customRom && this.consoleBankCount > 0 && (addr & 0xFFFE) === 0) {
+            this.currentConsoleBank = w & (this.consoleBankCount - 1);
+        }
     }
 
     private readRAM(addr: number, cpu: CPU): number {
@@ -316,7 +342,9 @@ export class Memory implements Stateful, MemoryDevice {
     }
 
     private readExpansionRAM(addr: number, cpu: CPU): number {
-        cpu.addCycles(4);
+        if (!this.sams || this.sams.isWaitStateEnabled()) {
+            cpu.addCycles(4);
+        }
         if (this.ram32K) {
             return this.ram32K.readWord(addr);
         } else if (this.sams) {
@@ -327,7 +355,9 @@ export class Memory implements Stateful, MemoryDevice {
     }
 
     private writeExpansionRAM(addr: number, w: number, cpu: CPU) {
-        cpu.addCycles(4);
+        if (!this.sams || this.sams.isWaitStateEnabled()) {
+            cpu.addCycles(4);
+        }
         if (this.ram32K) {
             this.ram32K.writeWord(addr, w);
         } else if (this.sams) {
@@ -518,7 +548,13 @@ export class Memory implements Stateful, MemoryDevice {
 
     private getByte(addr: number): number {
         if (addr < 0x2000) {
-            return this.ramAt0000 ? this.ram[addr] : this.rom[addr];
+            if (this.ramAt0000) {
+                return this.ram[addr];
+            }
+            if (this.customRom && this.consoleBankCount > 0) {
+                return this.customRom[addr + this.currentConsoleBank * 0x2000];
+            }
+            return this.rom[addr];
         }
         if (addr < 0x4000) {
             if (this.ram32K) {
@@ -596,10 +632,39 @@ export class Memory implements Stateful, MemoryDevice {
 
     getStatusString(detailed: boolean): string {
         const gromAddress = this.grom.getAddress();
-        return 'GROM:' + Util.toHexWord(gromAddress) + ' (bank:' + ((gromAddress & 0xE000) >> 13) +
+        let s = 'GROM:' + Util.toHexWord(gromAddress) + ' (bank:' + ((gromAddress & 0xE000) >> 13) +
             ', addr:' + Util.toHexWord(gromAddress & 0x1FFF) + ') ' +
             (this.cartridge ? 'Cart:' + this.cartridge.getStatus() : '') +
             (this.sams ? '\nSAMS Regs: ' + this.sams.getStatusString(detailed) : '');
+        if (detailed && this.customRom && this.consoleBankCount > 0) {
+            s += '\nConsoleROM: bank ' + this.currentConsoleBank + ' of ' + this.consoleBankCount;
+        }
+        return s;
+    }
+
+    getBankString(addr: number): string {
+        const region = (addr & 0xF000) >> 12;
+        // Console ROM bank (>0000->1FFF)
+        if (region < 2 && this.customRom && this.consoleBankCount > 0) {
+            return '' + this.currentConsoleBank;
+        }
+        // SAMS page (>2000->3FFF or >A000->FFFF)
+        if (this.sams) {
+            const page = this.sams.getMappedPage(region);
+            if (page !== null) {
+                return Util.toHexByte(page);
+            }
+        }
+        // Cartridge bank (>6000->7FFF)
+        if (this.cartridge && region >= 6 && region < 8) {
+            const bank = this.cartridge.getCurrentBank();
+            const ramBank = this.cartridge.getCurrentRAMBank();
+            if (bank !== ramBank) {
+                return bank + '/' + ramBank;
+            }
+            return '' + bank;
+        }
+        return '';
     }
 
     public hexView(start: number, length: number, width: number, anchorAddr: number): MemoryView {
@@ -667,6 +732,9 @@ export class Memory implements Stateful, MemoryDevice {
             ramAt7000: this.ramAt7000,
             ram: this.ram,
             rom: this.rom,
+            customRom: this.customRom,
+            currentConsoleBank: this.currentConsoleBank,
+            consoleBankCount: this.consoleBankCount,
             grom: this.grom.getState(),
             cartridge: this.cartridge ? this.cartridge.getState() : null,
             ram32K: this.ram32K ? this.ram32K.getState() : null,
@@ -683,6 +751,9 @@ export class Memory implements Stateful, MemoryDevice {
         this.ramAt7000 = state.ramAt7000;
         this.ram = state.ram;
         this.rom = state.rom;
+        this.customRom = state.customRom;
+        this.currentConsoleBank = state.currentConsoleBank || 0;
+        this.consoleBankCount = state.consoleBankCount || 0;
         this.grom.restoreState(state.grom);
         if (state.cartridge) {
             if (!this.cartridge) {

@@ -66,6 +66,8 @@ export class TMS9900 extends CPUCommon implements CPU {
 
         this.disassembler.setMemory(this.console.getMemory());
         this.cycleLog = new Int32Array(0x10000);
+        this.pcLog = new Array<{pc: number, text: string}>(CPUCommon.PC_LOG_SIZE);
+        this.pcLogIndex = 0;
     }
 
     run(cyclesToRun: number, skipBreakpoint?: boolean): number {
@@ -87,8 +89,10 @@ export class TMS9900 extends CPUCommon implements CPU {
                 const tmpPC = this.pc;
                 const tmpCycles = this.getCycles();
                 const instruction = this.readMemoryWord(this.pc);
+                const disassembly = this.disassembler.disassembleInstruction(tmpPC, this.memory.getBankString(tmpPC));
                 this.inctPc();
                 const cycles = this.execute(instruction);
+                this.pushPcLog(tmpPC, disassembly);
                 this.addCycles(cycles);
                 const instrCycles = this.getCycles() - tmpCycles;
                 this.cycleLog[tmpPC] = instrCycles;
@@ -134,6 +138,9 @@ export class TMS9900 extends CPUCommon implements CPU {
                 this.log.info(Util.toHexWord((this.pc - 2) & 0xFFFF) + " " + Util.toHexWord(instruction) + ": Illegal" + (this.illegalCount === 255 ? " (suppressing further messages)" : ""));
             }
             this.illegalCount++;
+            if (this.hasBreakpointType(BreakpointType.ILLEGAL_INSTRUCTION)) {
+                this.stoppedAtBreakpoint = true;
+            }
             return 10;
         }
     }

@@ -19,6 +19,11 @@
         <mat-option [value]="'SAMS16M'">16M SAMS expansion</mat-option>
       </mat-select>
     </mat-form-field>
+    @if (ram() === 'SAMS1M' || ram() === 'SAMS4M' || ram() === 'SAMS16M') {
+      <div class="checkbox-setting">
+        <mat-checkbox [(ngModel)]="enableSamsZeroWaitState" (ngModelChange)="onEnableSamsZeroWaitStateChanged($event)">Allow zero wait state (SAMS CRU &gt;1E02)</mat-checkbox>
+      </div>
+    }
     <div class="checkbox-setting">
       <mat-checkbox [(ngModel)]="enableGRAM" (ngModelChange)="onEnableGRAMChanged($event)">GRAM enabled</mat-checkbox>
     </div>
@@ -94,5 +99,31 @@
         <div class="checkbox-setting">
           <mat-checkbox [(ngModel)]="enableH264Codec" (ngModelChange)="onEnableH264CodecChanged($event)">High quality video recording</mat-checkbox>
         </div>
+        <div class="checkbox-setting">
+          <mat-checkbox [(ngModel)]="enableConsoleBank" (ngModelChange)="onEnableConsoleBankChanged($event)">Console banking enabled</mat-checkbox>
+        </div>
+        @if (enableConsoleBank()) {
+          <div class="file-setting">
+            <input #consoleRomFileInput type="file" accept=".bin" (change)="onConsoleRomFileSelected(consoleRomFileInput.files)" style="display:none">
+            <button mat-raised-button (click)="consoleRomFileInput.click()">Load console.bin...</button>
+          </div>
+        }
+        <div class="checkbox-setting">
+          <mat-checkbox [(ngModel)]="enableCustomGroms" (ngModelChange)="onEnableCustomGromsChanged($event)">Custom GROMs enabled</mat-checkbox>
+        </div>
+        @if (enableCustomGroms()) {
+          <div class="file-setting">
+            <input #grom0FileInput type="file" accept=".bin" (change)="onGromFileSelected(grom0FileInput.files, 0)" style="display:none">
+            <button mat-raised-button (click)="grom0FileInput.click()">Load GROM 0...</button>
+          </div>
+          <div class="file-setting">
+            <input #grom1FileInput type="file" accept=".bin" (change)="onGromFileSelected(grom1FileInput.files, 1)" style="display:none">
+            <button mat-raised-button (click)="grom1FileInput.click()">Load GROM 1...</button>
+          </div>
+          <div class="file-setting">
+            <input #grom2FileInput type="file" accept=".bin" (change)="onGromFileSelected(grom2FileInput.files, 2)" style="display:none">
+            <button mat-raised-button (click)="grom2FileInput.click()">Load GROM 2...</button>
+          </div>
+        }
       </div>
 

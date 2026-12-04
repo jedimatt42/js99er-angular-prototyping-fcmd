@@ -78,6 +78,30 @@ export class SettingsService {
             if (storage.getItem('enableSIDMaster') != null) {
                 this.settings.setSIDMasterEnabled(storage.getItem('enableSIDMaster') === 'true');
             }
+            if (storage.getItem('enableConsoleBanking') != null) {
+                this.settings.setConsoleBankingEnabled(storage.getItem('enableConsoleBanking') === 'true');
+            }
+            if (storage.getItem('consoleRomData') != null) {
+                const arr = JSON.parse(storage.getItem('consoleRomData')!);
+                this.settings.setConsoleRomData(new Uint8Array(arr));
+            }
+            if (storage.getItem('enableSamsZeroWaitState') != null) {
+                this.settings.setSamsZeroWaitStateEnabled(storage.getItem('enableSamsZeroWaitState') === 'true');
+            }
+            const enableCustomGroms = storage.getItem('enableCustomGroms');
+            if (enableCustomGroms != null) {
+                this.settings.setCustomGromsEnabled(enableCustomGroms === 'true');
+            } else if (storage.getItem('grom1Data') != null) {
+                // Preserve GROM 1 replacements saved before the custom GROM toggle existed.
+                this.settings.setCustomGromsEnabled(true);
+            }
+            for (let grom = 0; grom < 3; grom++) {
+                const value = storage.getItem(`grom${grom}Data`);
+                if (value != null) {
+                    const arr = JSON.parse(value);
+                    this.settings.setGromData(grom, new Uint8Array(arr));
+                }
+            }
             this.storage = storage;
         }
     }
@@ -157,6 +181,20 @@ export class SettingsService {
                 this.storage.setItem('ram', ram);
             }
             this.commandDispatcherService.changeSetting(Setting.RAM, ram);
+        }
+    }
+
+    isSamsZeroWaitStateEnabled(): boolean {
+        return this.settings.isSamsZeroWaitStateEnabled();
+    }
+
+    setSamsZeroWaitStateEnabled(enabled: boolean) {
+        if (enabled !== this.settings.isSamsZeroWaitStateEnabled()) {
+            this.settings.setSamsZeroWaitStateEnabled(enabled);
+            if (this.persistent && this.storage) {
+                this.storage.setItem('enableSamsZeroWaitState', enabled ? 'true' : 'false');
+            }
+            this.commandDispatcherService.changeSetting(Setting.SAMS_WAIT_STATE, enabled);
         }
     }
 
@@ -359,4 +397,64 @@ export class SettingsService {
             }
         }
     }
+
+    isConsoleBankingEnabled(): boolean {
+        return this.settings.isConsoleBankingEnabled();
+    }
+
+    setConsoleBankingEnabled(enabled: boolean) {
+        if (enabled !== this.settings.isConsoleBankingEnabled()) {
+            this.settings.setConsoleBankingEnabled(enabled);
+            if (this.persistent && this.storage) {
+                this.storage.setItem('enableConsoleBanking', enabled ? 'true' : 'false');
+            }
+            this.commandDispatcherService.changeSetting(Setting.CONSOLE_BANK, enabled);
+        }
+    }
+
+    isCustomGromsEnabled(): boolean {
+        return this.settings.isCustomGromsEnabled();
+    }
+
+    setCustomGromsEnabled(enabled: boolean) {
+        if (enabled !== this.settings.isCustomGromsEnabled()) {
+            this.settings.setCustomGromsEnabled(enabled);
+            if (this.persistent && this.storage) {
+                this.storage.setItem('enableCustomGroms', enabled ? 'true' : 'false');
+            }
+            this.commandDispatcherService.changeSetting(Setting.CUSTOM_GROM, enabled);
+        }
+    }
+
+    getGromData(grom: number): Uint8Array | null {
+        return this.settings.getGromData(grom);
+    }
+
+    setGromData(grom: number, data: Uint8Array | null) {
+        this.settings.setGromData(grom, data);
+        if (this.persistent && this.storage) {
+            const key = `grom${grom}Data`;
+            if (data) {
+                this.storage.setItem(key, JSON.stringify(Array.from(data)));
+            } else {
+                this.storage.removeItem(key);
+            }
+        }
+    }
+
+    getConsoleRomData(): Uint8Array | null {
+        return this.settings.getConsoleRomData();
+    }
+
+    setConsoleRomData(data: Uint8Array | null) {
+        this.settings.setConsoleRomData(data);
+        if (this.persistent && this.storage) {
+            if (data) {
+                this.storage.setItem('consoleRomData', JSON.stringify(Array.from(data)));
+            } else {
+                this.storage.removeItem('consoleRomData');
+            }
+        }
+    }
+
 }

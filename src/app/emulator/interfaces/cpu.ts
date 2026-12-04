@@ -23,6 +23,7 @@ export interface CPU extends Stateful {
     dumpProfile(): void;
     setTracing(tracing: boolean): void;
     getCycleLog(): Int32Array;
+    getPcLog(): {pc: number, text: string}[];
     getCycleCount(): { start: number, end: number };
     setCycleCount(start: number, end: number): void;
     instructionExecuting(): Observable<number>;

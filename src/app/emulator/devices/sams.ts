@@ -18,6 +18,7 @@ export class SAMS implements Stateful, MemoryDevice, PeripheralCard, MemoryMappe
     private pages: number;
     private settings: Settings;
     private registerAccess: boolean;
+    private waitStateEnabled: boolean;
     private ram: Uint8Array;
     private transparentMap: (number | null)[];
     private registerMap: number[];
@@ -34,6 +35,9 @@ export class SAMS implements Stateful, MemoryDevice, PeripheralCard, MemoryMappe
 
     reset() {
         this.registerAccess = false;
+        // Wait states are active at power-on. The CRU bit at >1E02 can only
+        // disable them when the "Allow zero wait state" option is enabled.
+        this.waitStateEnabled = true;
         this.ram = new Uint8Array(this.size * 1024);
         if (this.settings.isDebugResetEnabled()) {
             for (let i = 0; i < this.ram.length; i++) {
@@ -71,6 +75,9 @@ export class SAMS implements Stateful, MemoryDevice, PeripheralCard, MemoryMappe
     }
 
     public readCruBit(bit: number): boolean {
+        if (bit === 2) {
+            return !this.waitStateEnabled;
+        }
         return false;
     }
 
@@ -81,7 +88,14 @@ export class SAMS implements Stateful, MemoryDevice, PeripheralCard, MemoryMappe
         } else if (bit === 1) {
             // Toggles between mapping mode and transparent mode
             this.setMode(value ? SAMS.MAPPING_MODE : SAMS.TRANSPARENT_MODE);
+        } else if (bit === 2 && this.settings.isSamsZeroWaitStateEnabled()) {
+            // SBO at >1E02 disables wait states; SBZ restores them.
+            this.waitStateEnabled = !value;
         }
+    }
+
+    public isWaitStateEnabled(): boolean {
+        return this.waitStateEnabled;
     }
 
     setRegisterAccess(enabled: boolean) {
@@ -92,6 +106,13 @@ export class SAMS implements Stateful, MemoryDevice, PeripheralCard, MemoryMappe
     setMode(mode: number) {
         this.log.info("SAMS " + (mode === SAMS.MAPPING_MODE ? "mapping" : "transparent") + " mode set");
         this.map = mode === SAMS.TRANSPARENT_MODE ? this.transparentMap : this.registerMap;
+    }
+
+    getMappedPage(regNo: number): number | null {
+        if (this.transparentMap[regNo & 0xF] != null) {
+            return this.map[regNo & 0xF]! & (this.pages - 1);
+        }
+        return null;
     }
 
     readRegister(regNo: number): number {
@@ -142,7 +163,7 @@ export class SAMS implements Stateful, MemoryDevice, PeripheralCard, MemoryMappe
     }
 
     getStatusString(detailed: boolean): string {
-        let s = "";
+        let s = (this.waitStateEnabled ? "WS:on " : "WS:off ");
         for (let regNo = 0; regNo < this.transparentMap.length; regNo++) {
             if (this.transparentMap[regNo] != null) {
                s += Util.toHexNybble(regNo) +  ":" + Util.toHexByte(this.map[regNo]! & (this.pages - 1)) + " ";
@@ -170,6 +191,7 @@ export class SAMS implements Stateful, MemoryDevice, PeripheralCard, MemoryMappe
             size: this.size,
             pages: this.pages,
             registerAccess: this.registerAccess,
+            waitStateEnabled: this.waitStateEnabled,
             ram: this.ram,
             transparentMap: this.transparentMap,
             registerMap: this.registerMap,
@@ -181,6 +203,11 @@ export class SAMS implements Stateful, MemoryDevice, PeripheralCard, MemoryMappe
         this.size = state.size;
         this.pages = state.pages;
         this.registerAccess = state.registerAccess;
+        if (!this.settings.isSamsZeroWaitStateEnabled()) {
+            this.waitStateEnabled = true;
+        } else {
+            this.waitStateEnabled = state.waitStateEnabled != null ? state.waitStateEnabled : true;
+        }
         this.ram.set(state.ram);
         this.transparentMap = state.transparentMap;
         this.registerMap = state.registerMap;

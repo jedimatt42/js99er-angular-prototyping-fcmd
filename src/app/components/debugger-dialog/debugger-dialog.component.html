@@ -7,7 +7,9 @@
     <mat-divider></mat-divider>
     @for (breakpoint of data.breakpoints; track $index) {
         <div class="row">
-            <hex-input-field class="address-field" [digits]="4" [(model)]="breakpoint.addr" [placeholder]="'Breakpoint ' + ($index + 1)"></hex-input-field>
+            @if (breakpoint.type !== BreakpointType.ILLEGAL_INSTRUCTION) {
+                <hex-input-field class="address-field" [digits]="4" [(model)]="breakpoint.addr" [placeholder]="'Breakpoint ' + ($index + 1)"></hex-input-field>
+            }
             <mat-form-field class="breakpoint-type-field">
                 <mat-label>Break on</mat-label>
                 <mat-select [(ngModel)]="breakpoint.type" [disabled]="$index === 0">
@@ -15,6 +17,7 @@
                     <mat-option [value]="BreakpointType.GPU_INSTRUCTION">GPU instruction</mat-option>
                     <mat-option [value]="BreakpointType.CPU_MEMORY_READ">CPU memory read</mat-option>
                     <mat-option [value]="BreakpointType.CPU_MEMORY_WRITE">CPU memory write</mat-option>
+                    <mat-option [value]="BreakpointType.ILLEGAL_INSTRUCTION">Illegal instruction</mat-option>
                     <mat-option [value]="BreakpointType.VDP_MEMORY_READ">VDP memory read</mat-option>
                     <mat-option [value]="BreakpointType.VDP_MEMORY_WRITE">VDP memory write</mat-option>
                 </mat-select>

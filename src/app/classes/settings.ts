@@ -17,7 +17,10 @@ export enum Setting {
     DISK,
     PCODE,
     RAM_DISK,
-    SID_MASTER
+    SID_MASTER,
+    CONSOLE_BANK,
+    CUSTOM_GROM,
+    SAMS_WAIT_STATE
 }
 
 export type PSGType = 'STANDARD' | 'FORTI';
@@ -53,6 +56,11 @@ export class Settings {
     private enablePCode: boolean;
     private ramDisk: RAMDiskType;
     private enableSIDMaster: boolean;
+    private enableConsoleBanking: boolean;
+    private consoleRomData: Uint8Array | null;
+    private enableCustomGroms: boolean;
+    private gromData: (Uint8Array | null)[];
+    private enableSamsZeroWaitState: boolean;
 
     constructor() {
         this.enableSound = true;
@@ -74,6 +82,11 @@ export class Settings {
         this.enablePCode = false;
         this.ramDisk = 'NONE';
         this.enableSIDMaster = false;
+        this.enableConsoleBanking = false;
+        this.consoleRomData = null;
+        this.enableCustomGroms = false;
+        this.gromData = [null, null, null];
+        this.enableSamsZeroWaitState = false;
     }
 
     isSoundEnabled(): boolean {
@@ -228,6 +241,48 @@ export class Settings {
         this.enableSIDMaster = enabled;
     }
 
+    isConsoleBankingEnabled(): boolean {
+        return this.enableConsoleBanking;
+    }
+
+    setConsoleBankingEnabled(enabled: boolean) {
+        this.enableConsoleBanking = enabled;
+    }
+
+    getConsoleRomData(): Uint8Array | null {
+        return this.consoleRomData;
+    }
+
+    setConsoleRomData(data: Uint8Array | null) {
+        this.consoleRomData = data;
+    }
+
+    isCustomGromsEnabled(): boolean {
+        return this.enableCustomGroms;
+    }
+
+    setCustomGromsEnabled(enabled: boolean) {
+        this.enableCustomGroms = enabled;
+    }
+
+    getGromData(grom: number): Uint8Array | null {
+        return this.gromData[grom] || null;
+    }
+
+    setGromData(grom: number, data: Uint8Array | null) {
+        if (grom >= 0 && grom < this.gromData.length) {
+            this.gromData[grom] = data;
+        }
+    }
+
+    isSamsZeroWaitStateEnabled(): boolean {
+        return this.enableSamsZeroWaitState;
+    }
+
+    setSamsZeroWaitStateEnabled(enabled: boolean) {
+        this.enableSamsZeroWaitState = enabled;
+    }
+
     copyFrom(otherSettings: any) {
         if (otherSettings.enableSound !== undefined) {
             this.enableSound = otherSettings.enableSound;
@@ -285,6 +340,21 @@ export class Settings {
         }
         if (otherSettings.enableSIDMaster !== undefined) {
             this.enableSIDMaster = otherSettings.enableSIDMaster;
+        }
+        if (otherSettings.enableConsoleBanking !== undefined) {
+            this.enableConsoleBanking = otherSettings.enableConsoleBanking;
+        }
+        if (otherSettings.consoleRomData !== undefined) {
+            this.consoleRomData = otherSettings.consoleRomData;
+        }
+        if (otherSettings.enableCustomGroms !== undefined) {
+            this.enableCustomGroms = otherSettings.enableCustomGroms;
+        }
+        if (otherSettings.gromData !== undefined) {
+            this.gromData = otherSettings.gromData;
+        }
+        if (otherSettings.enableSamsZeroWaitState !== undefined) {
+            this.enableSamsZeroWaitState = otherSettings.enableSamsZeroWaitState;
         }
     }
 }

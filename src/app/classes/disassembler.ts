@@ -45,9 +45,14 @@ export class Disassembler {
         return result;
     }
 
-    public disassembleInstruction(addr: number): string {
+    public disassembleInstruction(addr: number, bankString?: string): string {
         this.addr = addr;
-        return this.disassembleNextInstruction();
+        let s = this.disassembleNextInstruction();
+        if (bankString) {
+            const space = s.indexOf(' ');
+            s = s.substring(0, space) + '|' + bankString + s.substring(space);
+        }
+        return s;
     }
 
     private disassembleRange(start: number, length: number, maxInstructions: number, anchorAddr: number | null, breakpoints: Breakpoint[]): MemoryView {

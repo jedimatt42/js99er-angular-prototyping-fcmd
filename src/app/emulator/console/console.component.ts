@@ -261,6 +261,15 @@ export class ConsoleComponent implements OnInit, AfterViewInit, OnDestroy {
                         // Created by main component
                         resetRequired = true;
                         break;
+                    case Setting.CONSOLE_BANK:
+                        resetRequired = true;
+                        break;
+                    case Setting.CUSTOM_GROM:
+                        resetRequired = true;
+                        break;
+                    case Setting.SAMS_WAIT_STATE:
+                        resetRequired = true;
+                        break;
                 }
                 if (resetRequired) {
                     this.reset();

@@ -36,6 +36,9 @@ export class OptionsComponent implements OnInit {
     disk = signal<DiskType>(this.settingsService.getDisk());
     enablePCode = signal(this.settingsService.isPCodeEnabled());
     ramDisk = signal(this.settingsService.getRAMDisk());
+    enableConsoleBank = signal(this.settingsService.isConsoleBankingEnabled());
+    enableCustomGroms = signal(this.settingsService.isCustomGromsEnabled());
+    enableSamsZeroWaitState = signal(this.settingsService.isSamsZeroWaitStateEnabled());
 
     ngOnInit() {
         this.eventDispatcherService.subscribe((event) => {
@@ -63,6 +66,9 @@ export class OptionsComponent implements OnInit {
         this.disk.set(this.settingsService.getDisk());
         this.enablePCode.set(this.settingsService.isPCodeEnabled());
         this.ramDisk.set(this.settingsService.getRAMDisk());
+        this.enableConsoleBank.set(this.settingsService.isConsoleBankingEnabled());
+        this.enableCustomGroms.set(this.settingsService.isCustomGromsEnabled());
+        this.enableSamsZeroWaitState.set(this.settingsService.isSamsZeroWaitStateEnabled());
     }
 
     onEvent(event: ConsoleEvent) {
@@ -141,6 +147,10 @@ export class OptionsComponent implements OnInit {
         this.settingsService.setRAM(value);
     }
 
+    onEnableSamsZeroWaitStateChanged(value: boolean) {
+        this.settingsService.setSamsZeroWaitStateEnabled(value);
+    }
+
     onTIPIEmulationChanged(value: TIPIType) {
         this.settingsService.setTIPI(value);
     }
@@ -155,5 +165,41 @@ export class OptionsComponent implements OnInit {
 
     onRAMDiskChanged(value: RAMDiskType) {
         this.settingsService.setRAMDisk(value);
+    }
+
+    onEnableConsoleBankChanged(value: boolean) {
+        this.settingsService.setConsoleBankingEnabled(value);
+    }
+
+    onEnableCustomGromsChanged(value: boolean) {
+        this.settingsService.setCustomGromsEnabled(value);
+    }
+
+    onConsoleRomFileSelected(files: FileList | null) {
+        if (!files || files.length === 0) {
+            return;
+        }
+        const file = files[0];
+        const reader = new FileReader();
+        reader.onload = () => {
+            const data = new Uint8Array(reader.result as ArrayBuffer);
+            this.settingsService.setConsoleRomData(data);
+            this.commandDispatcherService.reset();
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    onGromFileSelected(files: FileList | null, grom: number) {
+        if (!files || files.length === 0) {
+            return;
+        }
+        const file = files[0];
+        const reader = new FileReader();
+        reader.onload = () => {
+            const data = new Uint8Array(reader.result as ArrayBuffer);
+            this.settingsService.setGromData(grom, data);
+            this.commandDispatcherService.reset();
+        };
+        reader.readAsArrayBuffer(file);
     }
 }

@@ -28,6 +28,11 @@ export abstract class CPUCommon implements CPU {
     protected cycleCountStart = NaN;
     protected cycleCountEnd = NaN;
 
+    // Execution PC log (circular buffer, stores disassembly text at execute time)
+    static readonly PC_LOG_SIZE = 2048;
+    protected pcLog: {pc: number, text: string}[];
+    protected pcLogIndex: number;
+
     // Constants
     protected readonly BIT_LGT       = 0x8000;
     protected readonly BIT_AGT       = 0x4000;
@@ -133,6 +138,8 @@ export abstract class CPUCommon implements CPU {
     constructor(breakpointType: BreakpointType) {
         this.breakpointType = breakpointType;
         this.breakpoints = [];
+        this.pcLog = new Array<{pc: number, text: string}>(CPUCommon.PC_LOG_SIZE);
+        this.pcLogIndex = 0;
     }
 
     abstract reset(): void;
@@ -1464,8 +1471,34 @@ export abstract class CPUCommon implements CPU {
         return this.pc === this.auxBreakpoint;
     }
 
+    hasBreakpointType(type: BreakpointType): boolean {
+        for (const breakpoint of this.breakpoints) {
+            if (breakpoint.type === type) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     getCycleLog(): Int32Array {
         return this.cycleLog;
+    }
+
+    pushPcLog(pc: number, text: string) {
+        this.pcLog[this.pcLogIndex] = {pc, text};
+        this.pcLogIndex = (this.pcLogIndex + 1) % CPUCommon.PC_LOG_SIZE;
+    }
+
+    getPcLog(): {pc: number, text: string}[] {
+        const result: {pc: number, text: string}[] = [];
+        const size = CPUCommon.PC_LOG_SIZE;
+        for (let i = 0; i < size; i++) {
+            const entry = this.pcLog[(this.pcLogIndex + i) % size];
+            if (entry !== undefined) {
+                result.push(entry);
+            }
+        }
+        return result;
     }
 
     getCycleCount() {

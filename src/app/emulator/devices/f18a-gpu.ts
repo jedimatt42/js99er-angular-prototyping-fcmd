@@ -50,6 +50,8 @@ export class F18AGPU extends CPUCommon implements CPU {
     }
 
     reset() {
+        this.pcLog = new Array<{pc: number, text: string}>(CPUCommon.PC_LOG_SIZE);
+        this.pcLogIndex = 0;
         this.intReset();
 
         this.vdpRAM = this.f18a.getRAM();
@@ -116,6 +118,7 @@ export class F18AGPU extends CPUCommon implements CPU {
                 const instruction = this.readMemoryWord(this.pc);
                 this.inctPc();
                 const cycles = this.execute(instruction);
+                this.pushPcLog(tmpPC, Util.toHexWord(tmpPC) + ' ' + Util.toHexWord(instruction));
                 this.addCycles(cycles);
                 this.cycleLog[tmpPC] = cycles;
                 skipBreakpoint = false;
@@ -140,6 +143,9 @@ export class F18AGPU extends CPUCommon implements CPU {
                 this.log.info(Util.toHexWord(((this.pc - 2) & 0xFFFF)) + " " + Util.toHexWord(instruction) + ": GPU Illegal" + (this.illegalCount === 255 ? " (suppressing further messages)" : ""));
             }
             this.illegalCount++;
+            if (this.hasBreakpointType(BreakpointType.ILLEGAL_INSTRUCTION)) {
+                this.stoppedAtBreakpoint = true;
+            }
             return 10;
         }
     }
